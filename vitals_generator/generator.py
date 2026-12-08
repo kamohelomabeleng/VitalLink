@@ -74,9 +74,19 @@ def main():
         while True:
             for patient_id, tracker in trackers.items():
                 reading_json = generate_reading(patient_id, tracker)
-                # For now, we just print to the terminal.
-                # In Sprint 2, we will replace this print with an HTTP POST to the Ingestion service.
-                print(reading_json)
+                
+                # Send the data to the Ingestion Service
+                try:
+                    import urllib.request
+                    req = urllib.request.Request(
+                        "http://127.0.0.1:8000/api/vitals",
+                        data=reading_json.encode('utf-8'),
+                        headers={'Content-Type': 'application/json'}
+                    )
+                    with urllib.request.urlopen(req) as response:
+                        pass # Fire and forget
+                except Exception as e:
+                    print(f"❌ Failed to send to ingestion: {e}")
             
             print("-" * 50)
             time.sleep(2) # Wait 2 seconds before the next round
