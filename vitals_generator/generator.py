@@ -40,22 +40,25 @@ def generate_reading(patient_id, tracker):
     """Creates a single JSON reading for a patient."""
     timestamp = get_timestamp()
     
-    # 1. Generate normal random-walk values
+    # Generate normal random-walk values
     hr_val = tracker["hr"].generate_next()
     spo2_val = tracker["spo2"].generate_next()
 
-    # 2. Small chance (5%) to inject an anomaly for demonstration
-    if random.random() < 0.05:
-        anomaly_type = random.choice(["tachycardia", "desaturation"])
-        
-        if anomaly_type == "tachycardia":
-            hr_val = random.randint(120, 140)
+    # FOR DEMO: Force Patient 1001 to have a sustained tachycardia event
+    if patient_id == "P_1001":
+        # We use a counter in the tracker to make it last for 4 readings
+        if "demo_counter" not in tracker:
+            tracker["demo_counter"] = 0
+            
+        if tracker["demo_counter"] < 4:
+            hr_val = 130 # Force high heart rate
             log_ground_truth("tachycardia", patient_id, timestamp, {"injected_hr": hr_val})
-        elif anomaly_type == "desaturation":
-            spo2_val = round(random.uniform(85.0, 89.0), 1)
-            log_ground_truth("desaturation", patient_id, timestamp, {"injected_spo2": spo2_val})
+            tracker["demo_counter"] += 1
+        else:
+            # Reset it after 4 readings so it can happen again later
+            tracker["demo_counter"] = 0
 
-    # 3. Format as JSON
+    # Format as JSON
     reading = {
         "device_id": tracker["bed_id"],
         "patient_id": patient_id,
