@@ -23,3 +23,10 @@
 {"event_type": "desaturation", "patient_id": "P_1003", "timestamp": "2026-12-08T20:05:57.770Z", "details": {"injected_spo2": 86.0}}
 {"event_type": "desaturation", "patient_id": "P_1002", "timestamp": "2026-12-08T20:06:37.947Z", "details": {"injected_spo2": 85.5}}
 {"event_type": "desaturation", "patient_id": "P_1003", "timestamp": "2026-12-08T20:06:47.996Z", "details": {"injected_spo2": 87.8}}
+{"event_type": "tachycardia", "patient_id": "P_1003", "timestamp": "2026-12-09T20:11:33.191Z", "details": {"injected_hr": 133}}
+{"event_type": "tachycardia", "patient_id": "P_1001", "timestamp": "2026-12-09T20:11:45.253Z", "details": {"injected_hr": 123}}
+{"event_type": "tachycardia", "patient_id": "P_1001", "timestamp": "2026-12-09T20:16:16.494Z", "details": {"injected_hr": 136}}
+{"event_type": "tachycardia", "patient_id": "P_1003", "timestamp": "2026-12-09T20:16:26.678Z", "details": {"injected_hr": 140}}
+{"event_type": "tachycardia", "patient_id": "P_1002", "timestamp": "2026-12-09T20:16:34.720Z", "details": {"injected_hr": 127}}
+{"event_type": "desaturation", "patient_id": "P_1003", "timestamp": "2026-12-09T20:16:40.758Z", "details": {"injected_spo2": 87.2}}
+{"event_type": "desaturation", "patient_id": "P_1002", "timestamp": "2026-12-09T20:16:46.788Z", "details": {"injected_spo2": 85.5}}
