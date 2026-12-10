@@ -7,37 +7,43 @@ from vitals_generator.config import PATIENT_PROFILES
 from alert_engine.engine import process_reading
 
 app = Flask(__name__)
-CORS(app) # Allows React (port 5173) to talk to Flask (port 8000)
+CORS(app) 
 
-# Store the latest reading for each patient in memory
-latest_readings = {}
+# Store the history of readings for each patient (max 20 data points)
+# Structure: { "P_1001": [ {"heart_rate": 75, "spo2": 98}, {...} ] }
+history_readings = {}
 
 @app.route("/api/vitals", methods=["POST"])
 def ingest_vitals():
     data = request.get_json()
-    
     if not data:
-        return jsonify({"status": "error", "message": "No JSON received"}), 400
+        return jsonify({"status": "error"}), 400
 
     patient_id = data.get('patient_id')
     
-    # Save to memory for the dashboard to fetch
-    latest_readings[patient_id] = data
+    # Initialize history list for new patients
+    if patient_id not in history_readings:
+        history_readings[patient_id] = []
     
-    # Print the ingestion log
+    # Add the new reading to history
+    history_readings[patient_id].append(data)
+    
+    # Keep only the last 20 readings to prevent memory bloat
+    if len(history_readings[patient_id]) > 20:
+        history_readings[patient_id].pop(0)
+
     print(f"[{data.get('timestamp')}] 📥 INGESTED: {data.get('device_id')} | HR: {data.get('heart_rate')} | SpO2: {data.get('spo2')}", flush=True)
     
     # Pass to Alert Engine
     if patient_id in PATIENT_PROFILES:
-        thresholds = PATIENT_PROFILES[patient_id]
-        process_reading(data, thresholds)
+        process_reading(data, PATIENT_PROFILES[patient_id])
     
     return jsonify({"status": "success"}), 200
 
 @app.route("/api/dashboard", methods=["GET"])
 def get_dashboard_data():
-    """Endpoint for the frontend to fetch the latest data"""
-    return jsonify(latest_readings)
+    """Returns the history of readings for all patients."""
+    return jsonify(history_readings)
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=8000, debug=True, use_reloader=False)

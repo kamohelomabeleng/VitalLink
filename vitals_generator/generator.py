@@ -39,26 +39,25 @@ def log_ground_truth(event_type, patient_id, timestamp, details):
 def generate_reading(patient_id, tracker):
     """Creates a single JSON reading for a patient."""
     timestamp = get_timestamp()
-    
-    # Generate normal random-walk values
     hr_val = tracker["hr"].generate_next()
     spo2_val = tracker["spo2"].generate_next()
 
-    # FOR DEMO: Force Patient 1001 to have a sustained tachycardia event
+    # FOR DEMO: P_1001 gets an anomaly every ~10 seconds
     if patient_id == "P_1001":
-        # We use a counter in the tracker to make it last for 4 readings
         if "demo_counter" not in tracker:
             tracker["demo_counter"] = 0
             
-        if tracker["demo_counter"] < 4:
-            hr_val = 130 # Force high heart rate
+        # Readings 0-4 are normal (10 seconds). Readings 5-8 are the anomaly (8 seconds).
+        if tracker["demo_counter"] >= 5 and tracker["demo_counter"] < 9:
+            hr_val = 130
             log_ground_truth("tachycardia", patient_id, timestamp, {"injected_hr": hr_val})
-            tracker["demo_counter"] += 1
-        else:
-            # Reset it after 4 readings so it can happen again later
+        
+        tracker["demo_counter"] += 1
+        
+        # Reset the counter after the anomaly finishes
+        if tracker["demo_counter"] >= 9:
             tracker["demo_counter"] = 0
 
-    # Format as JSON
     reading = {
         "device_id": tracker["bed_id"],
         "patient_id": patient_id,
