@@ -11,17 +11,17 @@ from alert_engine.engine import process_reading
 app = Flask(__name__)
 CORS(app) 
 
-# Store history of readings for charts
 history_readings = {}
 active_alerts = {} 
 alert_history = [] 
 
 def trigger_escalation(patient_id, alert_id):
+    """Waits 120 seconds. If the alert is still unacknowledged, escalate."""
     time.sleep(120) 
     for alert in alert_history:
         if alert["id"] == alert_id and not alert["acknowledged"]:
             alert["escalated"] = True
-            print(f"\n🚨🚨 ESCALATION: Alert for {patient_id} unacknowledged!\n", flush=True)
+            print(f"\n🚨🚨 [ESCALATION] Alert for {patient_id} unacknowledged for 2 minutes! Notifying backup nurse...\n", flush=True)
 
 @app.route("/api/vitals", methods=["POST"])
 def ingest_vitals():
@@ -59,7 +59,14 @@ def ingest_vitals():
         }
         active_alerts[patient_id] = alert_record
         alert_history.append(alert_record)
-        print(f"\n📱 [SMS SENT] to on-duty nurse: ALERT for {patient_id} - {alert_type}\n", flush=True)
+        
+        # --- MOCK SMS NOTIFICATION ---
+        print("\n" + "="*50)
+        print(f"📱 MOCK SMS SENT TO NURSE")
+        print(f"   Patient: {patient_id} ({data.get('device_id')})")
+        print(f"   Alert:   {alert_type} - Value: {alert_val}")
+        print(f"   Time:    {alert_record['timestamp']}")
+        print("="*50 + "\n", flush=True)
         
         thread = threading.Thread(target=trigger_escalation, args=(patient_id, alert_record["id"]))
         thread.daemon = True
@@ -77,7 +84,6 @@ def ingest_vitals():
 
 @app.route("/api/dashboard", methods=["GET"])
 def get_dashboard_data():
-    # Return history for charts, active alerts for UI state, and last 5 alerts
     return jsonify({
         "history": history_readings,
         "active_alerts": active_alerts,
