@@ -1,26 +1,26 @@
 /* dashboard/src/index.css */
 
 :root {
-  --bg-color: #0b132b;       /* Deep navy background */
-  --card-bg: #1c2541;        /* Lighter navy for cards */
+  --bg-color: #0b132b;
+  --card-bg: #1c2541;
   --text-main: #ffffff;
   --text-muted: #8da4b7;
-  --accent-cyan: #00f5d4;    /* Bright cyan for normal vitals */
-  --accent-blue: #00bbf9;    /* Blue for SpO2 */
-  --alert-red: #ff3366;      /* Punchy red for alerts */
+  --accent-cyan: #00f5d4;
+  --accent-blue: #00bbf9;
+  --alert-red: #ff3366;
   --border-color: #3a506b;
 }
 
 body {
   margin: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--bg-color);
   color: var(--text-main);
 }
 
 .dashboard-container {
-  padding: 2rem;
-  max-width: 1400px;
+  padding: 1.5rem 2rem;
+  max-width: 1600px;
   margin: 0 auto;
 }
 
@@ -28,38 +28,50 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 2px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
   padding-bottom: 1rem;
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
 }
 
-.header h1 {
-  margin: 0;
-  font-size: 1.5rem;
-  font-weight: 600;
+.header h1 { 
+  margin: 0; 
+  font-size: 1.4rem; 
   letter-spacing: 1px;
-  color: var(--text-main);
+  font-weight: 700;
+  color: #ffffff;
 }
 
-.header h2 {
-  margin: 0;
-  font-size: 1rem;
-  color: #b0c4de; /* Brighter blue-grey instead of dark grey */
+.header h2 { 
+  margin: 0; 
+  font-size: 0.85rem; 
+  color: var(--text-muted); 
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+/* The Layout */
+.main-layout {
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-start;
 }
 
 .beds-grid {
+  flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 1.5rem;
 }
 
+/* Bed Cards */
 .bed-card {
   background-color: var(--card-bg);
   border-radius: 8px;
-  padding: 1.5rem;
+  padding: 1.25rem;
   border: 1px solid var(--border-color);
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
-  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
 }
 
 .bed-card.alert {
@@ -68,55 +80,87 @@ body {
   animation: pulse-border 1.5s infinite;
 }
 
+/* Bed Title Styling */
 .bed-card h3 {
   margin-top: 0;
   margin-bottom: 1rem;
-  font-size: 1rem;
+  font-size: 1.1rem;
   display: flex;
   justify-content: space-between;
+  align-items: flex-end;
   color: var(--text-main);
   border-bottom: 1px solid var(--border-color);
-  padding-bottom: 0.5rem;
+  padding-bottom: 0.75rem;
+  font-family: 'Courier New', Courier, monospace; /* Techy font for BED_01 */
+  font-weight: bold;
+  letter-spacing: 1.5px;
 }
 
-.patient-id {
-  color: var(--text-muted);
-  font-size: 0.8rem;
-}
-
-.vital-section {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 1.5rem;
-}
-
-.vital-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 0.5rem;
-}
-
-.vital-label {
-  font-size: 0.85rem; /* Slightly larger */
-  color: #b0c4de; /* Brighter color */
-  text-transform: uppercase;
+.patient-id { 
+  color: var(--text-muted); 
+  font-size: 0.75rem; 
+  font-family: 'Inter', sans-serif;
+  font-weight: normal;
   letter-spacing: 1px;
 }
 
-.vital-value {
-  font-size: 1.6rem;
-  font-weight: bold;
-  font-family: monospace;
-}
+.vital-section { display: flex; flex-direction: column; margin-bottom: 1.25rem; }
+.vital-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem; }
+.vital-label { font-size: 0.75rem; color: #b0c4de; text-transform: uppercase; letter-spacing: 1px; }
+.vital-value { font-size: 1.5rem; font-weight: bold; font-family: monospace; }
 
 .vital-value.normal-hr { color: var(--accent-cyan); }
 .vital-value.normal-spo2 { color: var(--accent-blue); }
 .vital-value.danger { color: var(--alert-red); }
 
-.chart-container {
-  height: 60px;
-  width: 100%;
+.chart-container { height: 50px; width: 100%; margin-top: 5px; }
+
+/* Right Side: History Panel */
+.history-panel {
+  width: 380px;
+  background-color: var(--card-bg);
+  border-radius: 8px;
+  padding: 1.25rem;
+  border: 1px solid var(--border-color);
+  height: 75vh; 
+  display: flex;
+  flex-direction: column;
+}
+
+.history-panel h3 {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  font-size: 1rem;
+  border-bottom: 1px solid var(--border-color);
+  color: #ffffff;
+}
+
+/* Scrollable area */
+.history-scroll {
+  overflow-y: scroll; /* Forces scrollbar to always show */
+  flex: 1;
+  padding-right: 10px;
+}
+
+/* Custom Scrollbar - Always Visible */
+.history-scroll::-webkit-scrollbar { 
+  width: 10px; 
+}
+
+.history-scroll::-webkit-scrollbar-track { 
+  background: #121c33; 
+  border-radius: 5px; 
+  border: 1px solid #1c2541;
+}
+
+.history-scroll::-webkit-scrollbar-thumb { 
+  background: #3a506b; /* Dark grey/blue */
+  border-radius: 5px; 
+}
+
+.history-scroll::-webkit-scrollbar-thumb:hover { 
+  background: #8da4b7; /* Lighter on hover */
 }
 
 @keyframes pulse-border {
