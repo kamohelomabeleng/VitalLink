@@ -1,2 +1,6 @@
 __pycache__/
+*.pyc
 venv/
+vitals_generator/output/
+dashboard/node_modules/
+dashboard/dist/
