@@ -5,23 +5,28 @@ from flask_cors import CORS
 from datetime import datetime, timezone
 import threading
 import time
+from database import SessionLocal, VitalReading, Alert, init_db
 from vitals_generator.config import PATIENT_PROFILES
 from alert_engine.engine import process_reading
 
 app = Flask(__name__)
 CORS(app) 
 
-history_readings = {}
+init_db()
+
 active_alerts = {} 
-alert_history = [] 
 
 def trigger_escalation(patient_id, alert_id):
-    """Waits 120 seconds. If the alert is still unacknowledged, escalate."""
     time.sleep(120) 
-    for alert in alert_history:
-        if alert["id"] == alert_id and not alert["acknowledged"]:
-            alert["escalated"] = True
-            print(f"\n🚨🚨 [ESCALATION] Alert for {patient_id} unacknowledged for 2 minutes! Notifying backup nurse...\n", flush=True)
+    db = SessionLocal()
+    try:
+        alert = db.query(Alert).filter(Alert.id == alert_id).first()
+        if alert and not alert.acknowledged:
+            alert.escalated = True
+            db.commit()
+            print(f"\n🚨🚨 [ESCALATION] Alert for {patient_id} unacknowledged for 2 minutes!\n", flush=True)
+    finally:
+        db.close()
 
 @app.route("/api/vitals", methods=["POST"])
 def ingest_vitals():
@@ -31,76 +36,109 @@ def ingest_vitals():
 
     patient_id = data.get('patient_id')
     
-    # 1. Update history for charts
-    if patient_id not in history_readings:
-        history_readings[patient_id] = []
-    history_readings[patient_id].append(data)
-    if len(history_readings[patient_id]) > 20:
-        history_readings[patient_id].pop(0)
-
-    # 2. Check for alert conditions
-    is_hr_alert = data.get('heart_rate', 0) > 120
-    is_spo2_alert = data.get('spo2', 100) < 90
-    is_alerting = is_hr_alert or is_spo2_alert
-    
-    if is_alerting and patient_id not in active_alerts:
-        alert_type = "TACHYCARDIA" if is_hr_alert else "DESATURATION"
-        alert_val = data.get('heart_rate') if is_hr_alert else data.get('spo2')
+    db = SessionLocal()
+    try:
+        # 1. Save reading to DB
+        new_reading = VitalReading(
+            patient_id=patient_id,
+            device_id=data.get('device_id'),
+            heart_rate=data.get('heart_rate'),
+            spo2=data.get('spo2'),
+            timestamp=data.get('timestamp')
+        )
+        db.add(new_reading)
+        db.commit()
         
-        alert_record = {
-            "id": len(alert_history) + 1,
-            "patient_id": patient_id,
-            "device_id": data.get('device_id'),
-            "type": alert_type,
-            "value": alert_val,
-            "timestamp": datetime.now(timezone.utc).strftime("%H:%M:%S"),
-            "acknowledged": False,
-            "escalated": False
-        }
-        active_alerts[patient_id] = alert_record
-        alert_history.append(alert_record)
+        # 2. Check for alerts
+        is_hr_alert = data.get('heart_rate', 0) > 120
+        is_spo2_alert = data.get('spo2', 100) < 90
+        is_alerting = is_hr_alert or is_spo2_alert
         
-        # --- MOCK SMS NOTIFICATION ---
-        print("\n" + "="*50)
-        print(f"📱 MOCK SMS SENT TO NURSE")
-        print(f"   Patient: {patient_id} ({data.get('device_id')})")
-        print(f"   Alert:   {alert_type} - Value: {alert_val}")
-        print(f"   Time:    {alert_record['timestamp']}")
-        print("="*50 + "\n", flush=True)
-        
-        thread = threading.Thread(target=trigger_escalation, args=(patient_id, alert_record["id"]))
-        thread.daemon = True
-        thread.start()
+        if is_alerting and patient_id not in active_alerts:
+            alert_type = "TACHYCARDIA" if is_hr_alert else "DESATURATION"
+            alert_val = data.get('heart_rate') if is_hr_alert else data.get('spo2')
+            
+            new_alert = Alert(
+                patient_id=patient_id,
+                alert_type=alert_type,
+                value=alert_val,
+                timestamp=datetime.now(timezone.utc).strftime("%H:%M:%S"),
+                acknowledged=False,
+                escalated=False
+            )
+            db.add(new_alert)
+            db.commit()
+            db.refresh(new_alert)
+            
+            active_alerts[patient_id] = new_alert.id
+            
+            print("\n" + "="*50)
+            print(f"📱 MOCK SMS SENT TO NURSE")
+            print(f"   Patient: {patient_id} ({data.get('device_id')})")
+            print(f"   Alert:   {alert_type} - Value: {alert_val}")
+            print("="*50 + "\n", flush=True)
+            
+            thread = threading.Thread(target=trigger_escalation, args=(patient_id, new_alert.id))
+            thread.daemon = True
+            thread.start()
 
-    # If patient recovers, clear active alert
-    elif not is_alerting and patient_id in active_alerts:
-        del active_alerts[patient_id]
+        elif not is_alerting and patient_id in active_alerts:
+            del active_alerts[patient_id]
 
-    # Pass to Alert Engine
-    if patient_id in PATIENT_PROFILES:
-        process_reading(data, PATIENT_PROFILES[patient_id])
+        if patient_id in PATIENT_PROFILES:
+            process_reading(data, PATIENT_PROFILES[patient_id])
+            
+    except Exception as e:
+        print(f"\n❌ DATABASE ERROR: {e}\n", flush=True)
+        db.rollback()
+    finally:
+        db.close()
     
     return jsonify({"status": "success"}), 200
 
 @app.route("/api/dashboard", methods=["GET"])
 def get_dashboard_data():
-    return jsonify({
-        "history": history_readings,
-        "active_alerts": active_alerts,
-        "alert_history": alert_history[-5:]
-    })
+    db = SessionLocal()
+    try:
+        patients = ["P_1001", "P_1002", "P_1003"]
+        history = {}
+        for p_id in patients:
+            readings = db.query(VitalReading).filter(VitalReading.patient_id == p_id).order_by(VitalReading.id.desc()).limit(20).all()
+            history[p_id] = [{"heart_rate": r.heart_rate, "spo2": r.spo2, "timestamp": r.timestamp, "device_id": r.device_id} for r in reversed(readings)]
+
+        recent_alerts = db.query(Alert).order_by(Alert.id.desc()).limit(5).all()
+        alert_history = [{
+            "id": a.id, "patient_id": a.patient_id, "device_id": "BED", 
+            "type": a.alert_type, "value": a.value, "timestamp": a.timestamp,
+            "acknowledged": a.acknowledged, "ack_time": a.ack_time, "escalated": a.escalated
+        } for a in recent_alerts]
+
+        return jsonify({
+            "history": history,
+            "active_alerts": active_alerts,
+            "alert_history": alert_history
+        })
+    finally:
+        db.close()
 
 @app.route("/api/acknowledge/<int:alert_id>", methods=["POST"])
 def acknowledge_alert(alert_id):
-    for alert in alert_history:
-        if alert["id"] == alert_id:
-            alert["acknowledged"] = True
-            alert["ack_time"] = datetime.now(timezone.utc).strftime("%H:%M:%S")
-            if alert["patient_id"] in active_alerts:
-                del active_alerts[alert["patient_id"]]
+    db = SessionLocal()
+    try:
+        alert = db.query(Alert).filter(Alert.id == alert_id).first()
+        if alert:
+            alert.acknowledged = True
+            alert.ack_time = datetime.now(timezone.utc).strftime("%H:%M:%S")
+            db.commit()
+            
+            if alert.patient_id in active_alerts:
+                del active_alerts[alert.patient_id]
+                
             print(f"✅ [ACKNOWLEDGED] Nurse acknowledged alert {alert_id}\n", flush=True)
             return jsonify({"status": "success"}), 200
-    return jsonify({"status": "error"}), 404
+        return jsonify({"status": "error"}), 404
+    finally:
+        db.close()
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=8000, debug=True, use_reloader=False)
