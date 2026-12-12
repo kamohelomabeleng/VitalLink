@@ -1,12 +1,12 @@
 # alert_engine/engine.py
 
-from datetime import datetime, timezone
+from datetime import datetime
 
 patient_states = {}
 
 def log_alert(patient_id, alert_type, message, value):
     """Prints a beautifully formatted alert to the console."""
-    timestamp = datetime.now(timezone.utc).strftime("%H:%M:%S")
+    timestamp = datetime.now().strftime("%H:%M:%S")
     print(f"\n🚨 [{timestamp}] ALERT TRIGGERED: {patient_id} | {alert_type}")
     print(f"   Message: {message}")
     print(f"   Value: {value}\n")
@@ -24,7 +24,7 @@ def process_reading(reading, thresholds):
             "hr_breaches": 0, 
             "spo2_breaches": 0,
             "last_hr": hr,
-            "last_time": datetime.now(timezone.utc)
+            "last_time": datetime.now()
         }
 
     state = patient_states[patient_id]
@@ -46,7 +46,7 @@ def process_reading(reading, thresholds):
         state["spo2_breaches"] = 0
 
     # --- RATE OF CHANGE LOGIC ---
-    current_time = datetime.now(timezone.utc)
+    current_time = datetime.now()
     time_diff = (current_time - state["last_time"]).total_seconds()
     
     # Check if HR has dropped more than 20 BPM in roughly 10 seconds

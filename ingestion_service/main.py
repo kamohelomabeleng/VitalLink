@@ -1,8 +1,6 @@
-# ingestion_service/main.py
-
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-from datetime import datetime, timezone
+from datetime import datetime
 import threading
 import time
 from database import SessionLocal, VitalReading, Alert, init_db
@@ -38,7 +36,6 @@ def ingest_vitals():
     
     db = SessionLocal()
     try:
-        # 1. Save reading to DB
         new_reading = VitalReading(
             patient_id=patient_id,
             device_id=data.get('device_id'),
@@ -49,20 +46,23 @@ def ingest_vitals():
         db.add(new_reading)
         db.commit()
         
-        # 2. Check for alerts
         is_hr_alert = data.get('heart_rate', 0) > 120
         is_spo2_alert = data.get('spo2', 100) < 90
         is_alerting = is_hr_alert or is_spo2_alert
         
         if is_alerting and patient_id not in active_alerts:
+            # LOCK IT IMMEDIATELY to prevent duplicates from rapid-fire readings
+            active_alerts[patient_id] = "PENDING" 
+            
             alert_type = "TACHYCARDIA" if is_hr_alert else "DESATURATION"
             alert_val = data.get('heart_rate') if is_hr_alert else data.get('spo2')
             
             new_alert = Alert(
                 patient_id=patient_id,
+                device_id=data.get('device_id'),
                 alert_type=alert_type,
                 value=alert_val,
-                timestamp=datetime.now(timezone.utc).strftime("%H:%M:%S"),
+                timestamp=datetime.now().strftime("%H:%M:%S"),
                 acknowledged=False,
                 escalated=False
             )
@@ -70,6 +70,7 @@ def ingest_vitals():
             db.commit()
             db.refresh(new_alert)
             
+            # Update the lock with the actual DB id
             active_alerts[patient_id] = new_alert.id
             
             print("\n" + "="*50)
@@ -82,9 +83,6 @@ def ingest_vitals():
             thread.daemon = True
             thread.start()
 
-        elif not is_alerting and patient_id in active_alerts:
-            del active_alerts[patient_id]
-
         if patient_id in PATIENT_PROFILES:
             process_reading(data, PATIENT_PROFILES[patient_id])
             
@@ -96,6 +94,11 @@ def ingest_vitals():
     
     return jsonify({"status": "success"}), 200
 
+@app.route("/api/check_alert", methods=["GET"])
+def check_alert():
+    # Tells the generator if there is currently an active unacknowledged alert
+    return jsonify({"active": len(active_alerts) > 0})
+
 @app.route("/api/dashboard", methods=["GET"])
 def get_dashboard_data():
     db = SessionLocal()
@@ -106,9 +109,9 @@ def get_dashboard_data():
             readings = db.query(VitalReading).filter(VitalReading.patient_id == p_id).order_by(VitalReading.id.desc()).limit(20).all()
             history[p_id] = [{"heart_rate": r.heart_rate, "spo2": r.spo2, "timestamp": r.timestamp, "device_id": r.device_id} for r in reversed(readings)]
 
-        recent_alerts = db.query(Alert).order_by(Alert.id.desc()).limit(5).all()
+        recent_alerts = db.query(Alert).order_by(Alert.id.desc()).all()
         alert_history = [{
-            "id": a.id, "patient_id": a.patient_id, "device_id": "BED", 
+            "id": a.id, "patient_id": a.patient_id, "device_id": a.device_id, 
             "type": a.alert_type, "value": a.value, "timestamp": a.timestamp,
             "acknowledged": a.acknowledged, "ack_time": a.ack_time, "escalated": a.escalated
         } for a in recent_alerts]
@@ -128,7 +131,7 @@ def acknowledge_alert(alert_id):
         alert = db.query(Alert).filter(Alert.id == alert_id).first()
         if alert:
             alert.acknowledged = True
-            alert.ack_time = datetime.now(timezone.utc).strftime("%H:%M:%S")
+            alert.ack_time = datetime.now().strftime("%H:%M:%S")
             db.commit()
             
             if alert.patient_id in active_alerts:

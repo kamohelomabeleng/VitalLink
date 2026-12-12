@@ -28,6 +28,7 @@ class Alert(Base):
     __tablename__ = "alerts"
     id = Column(Integer, primary_key=True, index=True)
     patient_id = Column(String, index=True)
+    device_id = Column(String)
     alert_type = Column(String)
     value = Column(Float)
     timestamp = Column(String)

@@ -1,14 +1,14 @@
 /* dashboard/src/index.css */
 
 :root {
-  --bg-color: #0b132b;
-  --card-bg: #1c2541;
+  --bg-color: #0a1128;       /* Darker background */
+  --card-bg: #16213e;        /* Brighter card background */
   --text-main: #ffffff;
-  --text-muted: #8da4b7;
+  --text-muted: #a0b3c6;     /* Much lighter text for visibility */
   --accent-cyan: #00f5d4;
   --accent-blue: #00bbf9;
   --alert-red: #ff3366;
-  --border-color: #3a506b;
+  --border-color: #2a3b5c;   /* Lighter borders */
 }
 
 body {
@@ -106,7 +106,13 @@ body {
 
 .vital-section { display: flex; flex-direction: column; margin-bottom: 1.25rem; }
 .vital-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem; }
-.vital-label { font-size: 0.75rem; color: #b0c4de; text-transform: uppercase; letter-spacing: 1px; }
+.vital-label {
+  font-size: 0.8rem;
+  color: #ffffff;            /* Pure white for labels */
+  opacity: 0.9;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
 .vital-value { font-size: 1.5rem; font-weight: bold; font-family: monospace; }
 
 .vital-value.normal-hr { color: var(--accent-cyan); }

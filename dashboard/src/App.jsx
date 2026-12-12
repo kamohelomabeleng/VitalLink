@@ -14,6 +14,7 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler);
 
 function App() {
   const [data, setData] = useState({ history: {}, active_alerts: {}, alert_history: [] });
+  const [toast, setToast] = useState(null);
   const audioContextRef = useRef(null);
   const alarmIntervalRef = useRef(null);
 
@@ -62,34 +63,31 @@ function App() {
   useEffect(() => {
     const hasActiveAlerts = Object.keys(data.active_alerts).length > 0;
 
-    if (hasActiveAlerts && !alarmIntervalRef.current) {
-      // Start the alarm if it's not already running
-      alarmIntervalRef.current = setInterval(() => {
-        playBeep();
-      }, 1000); // Beep every 1 second
-
-      // Stop the alarm after 6 seconds automatically
-      setTimeout(() => {
-        if (alarmIntervalRef.current) {
-          clearInterval(alarmIntervalRef.current);
-          alarmIntervalRef.current = null;
-        }
-      }, 6000);
-      
-    } else if (!hasActiveAlerts && alarmIntervalRef.current) {
-      // If alerts are cleared (acknowledged), stop the alarm
-      clearInterval(alarmIntervalRef.current);
-      alarmIntervalRef.current = null;
+    if (hasActiveAlerts) {
+      // If there are active alerts, beep every second
+      if (!alarmIntervalRef.current) {
+        alarmIntervalRef.current = setInterval(() => {
+          playBeep();
+        }, 1000); // Beep every 1 second
+      }
+    } else {
+      // If no active alerts, stop the alarm
+      if (alarmIntervalRef.current) {
+        clearInterval(alarmIntervalRef.current);
+        alarmIntervalRef.current = null;
+      }
     }
   }, [data.active_alerts]);
 
-  const handleAcknowledge = async (alertId) => {
-    try {
-      await fetch(`http://127.0.0.1:8000/api/acknowledge/${alertId}`, { method: 'POST' });
-    } catch (error) {
-      console.error("Failed to acknowledge", error);
-    }
-  };
+const handleAcknowledge = async (alertId) => {
+  try {
+    await fetch(`http://127.0.0.1:8000/api/acknowledge/${alertId}`, { method: 'POST' });
+    setToast("✅ Alert Acknowledged Successfully");
+    setTimeout(() => setToast(null), 3000); // Hide after 3 seconds
+  } catch (error) {
+    console.error("Failed to acknowledge", error);
+  }
+};
 
   const renderSparkline = (dataPoints, color, min, max) => {
     const points = dataPoints.length > 0 ? dataPoints : [0, 0]; 
@@ -150,12 +148,14 @@ function App() {
                 {activeAlert && (
                   <div style={{ marginBottom: '1rem', textAlign: 'center' }}>
                     <button 
-                      onClick={() => handleAcknowledge(activeAlert.id)}
+                      onClick={() => handleAcknowledge(activeAlert)}
+                      onMouseOver={(e) => e.target.style.backgroundColor = '#ff5c88'}
+                      onMouseOut={(e) => e.target.style.backgroundColor = '#ff3366'}
                       style={{
                         padding: '10px 20px', 
                         backgroundColor: '#ff3366',
                         color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer',
-                        fontWeight: 'bold', width: '100%'
+                        fontWeight: 'bold', width: '100%', transition: 'background-color 0.2s'
                       }}
                     >
                       🚨 ACKNOWLEDGE ALERT
@@ -224,6 +224,16 @@ function App() {
           </div>
         </div>
       </div>
+        {toast && (
+          <div style={{
+            position: 'fixed', bottom: '20px', left: '50%', transform: 'translateX(-50%)',
+            backgroundColor: '#00f5d4', color: '#0b132b', padding: '12px 24px', 
+            borderRadius: '8px', fontWeight: 'bold', fontSize: '1rem', zIndex: 1000,
+            boxShadow: '0 4px 12px rgba(0,0,0,0.3)'
+          }}>
+            {toast}
+          </div>
+        )}
     </div>
   );
 }
