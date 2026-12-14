@@ -45,6 +45,8 @@ def ingest_vitals():
         )
         db.add(new_reading)
         db.commit()
+
+        print(f"📥 INGESTED: {data.get('device_id')} | HR: {data.get('heart_rate')} | SpO2: {data.get('spo2')}", flush=True)
         
         is_hr_alert = data.get('heart_rate', 0) > 120
         is_spo2_alert = data.get('spo2', 100) < 90

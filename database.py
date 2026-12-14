@@ -5,7 +5,7 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 
 # 1. Connect to PostgreSQL
 # Format: postgresql://username:password@localhost:5432/database_name
-SQLALCHEMY_DATABASE_URL = "postgresql://vitalink_user:password123@localhost:5432/vitallink_db"
+SQLALCHEMY_DATABASE_URL = "postgresql://vitalink_user:password123@127.0.0.1:5432/vitallink_db"
 
 # 2. Set up the engine and session
 engine = create_engine(SQLALCHEMY_DATABASE_URL)

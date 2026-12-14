@@ -95,6 +95,7 @@ def generate_reading(patient_id, tracker):
         "spo2": spo2_val,
         "timestamp": timestamp
     }
+
     return json.dumps(reading)
 
 def main():
