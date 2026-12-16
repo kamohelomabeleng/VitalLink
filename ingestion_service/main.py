@@ -7,15 +7,21 @@ from database import SessionLocal, VitalReading, Alert, init_db
 from vitals_generator.config import PATIENT_PROFILES
 from alert_engine.engine import process_reading
 
+import os
+from textbee import Textbee
+
+TEXTBEE_API_KEY = os.environ.get("TEXTBEE_API_KEY")
+textbee_client = Textbee(api_key=TEXTBEE_API_KEY) if TEXTBEE_API_KEY else None
+
 app = Flask(__name__)
 CORS(app) 
 
 init_db()
 
 active_alerts = {} 
-
+        #---NOTIFYS BACKUP NURSE ---
 def trigger_escalation(patient_id, alert_id):
-    time.sleep(120) 
+    time.sleep(30) 
     db = SessionLocal()
     try:
         alert = db.query(Alert).filter(Alert.id == alert_id).first()
@@ -23,6 +29,21 @@ def trigger_escalation(patient_id, alert_id):
             alert.escalated = True
             db.commit()
             print(f"\n🚨🚨 [ESCALATION] Alert for {patient_id} unacknowledged for 2 minutes!\n", flush=True)
+            
+            # Send SMS to backup nurse
+            if textbee_client:
+                try:
+                    backup_number = os.environ.get("BACKUP_NURSE_PHONE_NUMBER", "+266XXXXXXXXX")
+                    sms_body = f"🚨 ESCALATION: VitalLink alert for {patient_id} unacknowledged for 2 minutes! Please respond immediately."
+                    textbee_client.send_sms(
+                        recipients=[backup_number],
+                        message=sms_body
+                    )
+                    print(f"📱 [ESCALATION SMS SENT] to backup nurse {backup_number}", flush=True)
+                except Exception as e:
+                    print(f"❌ [ESCALATION SMS FAILED] {e}", flush=True)
+            else:
+                print("⚠️ TextBee API key missing. Escalation SMS not sent.", flush=True)
     finally:
         db.close()
 
@@ -75,12 +96,20 @@ def ingest_vitals():
             # Update the lock with the actual DB id
             active_alerts[patient_id] = new_alert.id
             
-            print("\n" + "="*50)
-            print(f"📱 MOCK SMS SENT TO NURSE")
-            print(f"   Patient: {patient_id} ({data.get('device_id')})")
-            print(f"   Alert:   {alert_type} - Value: {alert_val}")
-            print("="*50 + "\n", flush=True)
-            
+                        # --- REAL SMS via TextBee ---
+            if textbee_client:
+                try:
+                    sms_body = f"VitalLink ALERT: {patient_id} ({data.get('device_id')}) - {alert_type}. Value: {alert_val}."
+                    textbee_client.send_sms(
+                        recipients=[os.environ.get("NURSE_PHONE_NUMBER", "+26669112160")],
+                        message=sms_body
+                    )
+                    print(f"📱 [REAL SMS SENT] to {os.environ.get('NURSE_PHONE_NUMBER')}", flush=True)
+                except Exception as e:
+                    print(f"❌ [SMS FAILED] {e}", flush=True)
+            else:
+                print("⚠️ TextBee API key missing. SMS not sent.", flush=True)
+
             thread = threading.Thread(target=trigger_escalation, args=(patient_id, new_alert.id))
             thread.daemon = True
             thread.start()
